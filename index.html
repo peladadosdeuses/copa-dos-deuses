@@ -269,10 +269,10 @@ textarea{font:500 15px var(--body);color:var(--fg);background:var(--surface);bor
 
 <script>
 /* ===== dados fixos ===== */
-const PLAYERS=[["Alberto",9],["Kaynã",9],["Daví Silva",8],["Papito",8],["Eduardo Falcão",8],["Lucas Eduardo",7],["Saulo",7],["Manaus",7],["Pajé",6],["Claudinho",6],["Mesquita",6],["Léo Braga",5],["Gui Mesquita",5],["Ermírio",5],["Igor Fofo",6],["VH",4],["Xavier",5],["Thales",4],["Vitu",5],["Paivaum",3],["Álvaro",3],["Heldinho",2],["Marcelo Lopes",7],["Adeildo",4],["VG",7]];
+const PLAYERS=[["Alberto",9],["Kaynã",9],["Daví Silva",8],["Papito",8],["Eduardo Falcão",8],["Lucas Eduardo",7],["Saulo",7],["Manaus",7],["Pajé",6],["Claudinho",6],["Mesquita",6],["Léo Braga",5],["Gui Mesquita",5],["Igor Fofo",6],["VH",4],["Xavier",5],["Thales",4],["Vitu",5],["Paivaum",3],["Álvaro",3],["Heldinho",2],["Marcelo Lopes",7],["Adeildo",4],["Rodrigo Paiva",5],["VG",7]];
 const STARS=Object.fromEntries(PLAYERS);
 // posições da planilha da Pelada Draft; "?" = ainda sem posição
-const POS={"Alberto":"ATA","Kaynã":"ATA","Daví Silva":"ATA","Papito":"MEI","Eduardo Falcão":"ATA","Saulo":"ATA","Manaus":"MEI","Pajé":"ZAG","Gui Mesquita":"MEI","Ermírio":"ZAG","Xavier":"MEI","Thales":"ZAG","VG":"MEI","Marcelo Lopes":"ATA","Adeildo":"MEI","Álvaro":"MEI","Heldinho":"ZAG","Vitu":"ZAG","Paivaum":"ZAG","Lucas Eduardo":"MEI","Claudinho":"MEI","Igor Fofo":"MEI","Mesquita":"ZAG","VH":"ZAG","Léo Braga":"MEI"};
+const POS={"Alberto":"ATA","Kaynã":"ATA","Daví Silva":"ATA","Papito":"MEI","Eduardo Falcão":"ATA","Saulo":"ATA","Manaus":"MEI","Pajé":"ZAG","Gui Mesquita":"MEI","Xavier":"MEI","Thales":"ZAG","VG":"ZAG","Marcelo Lopes":"ATA","Adeildo":"MEI","Rodrigo Paiva":"MEI","Álvaro":"MEI","Heldinho":"ZAG","Vitu":"ZAG","Paivaum":"ZAG","Lucas Eduardo":"MEI","Claudinho":"MEI","Igor Fofo":"MEI","Mesquita":"ZAG","VH":"ZAG","Léo Braga":"MEI"};
 const POSNAME={ZAG:"Zaga",MEI:"Meio",ATA:"Ataque","?":"Sem posição"};
 const GODS=["Zeus","Poseidon","Hades","Ares","Apolo"];
 const R={base:6,gol:1,ast:.7,vit:.5,emp:.5,fin:.5,def:.3,pen:1,cs:.5,erro:.7,verm:1.5,teto:10,aj:1,min:2};
@@ -303,7 +303,7 @@ const team=id=>teams().find(t=>t.id===id);
 const tcolor=id=>{const t=team(id);if(t?.cor)return t.cor;const i=teams().findIndex(t=>t.id===id);return `var(--t${i<0?0:i})`};
 // times oficiais da 12ª (montados pela ditadura; o sorteio saiu do site)
 const OFICIAIS=[
-  {id:"t1",nome:"Inglaterra",cor:"#ffffff",goleiro:"",jogadores:["Ermírio","Thales","VG","Léo Braga","Daví Silva"]},
+  {id:"t1",nome:"Inglaterra",cor:"#ffffff",goleiro:"",jogadores:["VG","Thales","Rodrigo Paiva","Léo Braga","Daví Silva"]},
   {id:"t2",nome:"Brasil",cor:"#f5d33a",goleiro:"",jogadores:["VH","Pajé","Papito","Adeildo","Eduardo Falcão"]},
   {id:"t3",nome:"Espanha",cor:"#e0352b",goleiro:"",jogadores:["Vitu","Claudinho","Igor Fofo","Álvaro","Kaynã"]},
   {id:"t4",nome:"Croácia",cor:"#ff9db0",goleiro:"",jogadores:["Xavier","Paivaum","Lucas Eduardo","Saulo","Marcelo Lopes"]},
