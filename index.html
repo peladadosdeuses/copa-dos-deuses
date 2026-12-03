@@ -791,7 +791,7 @@ function header(){
   if(!teams().length){sub.textContent="02/12, 21h · Clube Português do Recife · 5 times, 4 vão pra semi.";champ.innerHTML="";return}
   const lg=leagueGames(),done=lg.filter(played).length,f=jogos["final"];
   if(f&&played(f)){const w=winner(f);
-    champ.innerHTML=w?`<div class="champ">🏆 Campeão: <b style="color:${tcolor(w)}">${esc(team(w)?.nome)}</b></div>`:"";
+    champ.innerHTML=w?`<div class="champ">🏆 Campeão: <b>${esc(team(w)?.nome)}</b></div>`:"";
     sub.textContent="Copa encerrada.";return}
   champ.innerHTML="";
   const next=lg.find(j=>!played(j));
