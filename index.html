@@ -668,7 +668,7 @@ function carreira(){
   const all=[...HISTORICO,...galeria];
   for(const e of all){const ed=edNum(e)??e.nome,d=e.detalhe;let ok=false,parcial=false;
     if(d?.times){for(const t of d.times)for(const j of t.jog)add(j[0],+j[1]||0,+j[2]||0,ed);ok=true}
-    else if(e.stats?.length){for(const r of e.stats)add(r[0],r[1],r[2],ed);ok=true}
+    else if(e.stats?.length){for(const r of e.stats)Array.isArray(r)?add(r[0],r[1],r[2],ed):add(r.p,r.g||0,r.a||0,ed);ok=true}
     else if(d?.artilheiros||d?.garcons){const gm={};for(const r of d.artilheiros||[])(gm[keyOf(r[0])]??=[r[0],0,0])[1]=r[2];for(const r of d.garcons||[])(gm[keyOf(r[0])]??=[r[0],0,0])[2]=r[2];for(const r of Object.values(gm))add(r[0],r[1],r[2],ed);ok=parcial=true}
     if(ok)fontes.push({ed,parcial})}
   if(!all.some(e=>e.nome==="12ª Copa dos Deuses")){const ls=liveStats();if(ls.length){for(const r of ls)add(r[0],r[1],r[2],12);fontes.push({ed:12,vivo:true})}}
@@ -694,7 +694,7 @@ function copaResumo(){
   const w=winner(f),v=w===f.casa?f.fora:f.casa,t=team(w),{ok}=standingsPlayers();
   const art=Object.values(standingsPlayers()).flat().filter(s=>s.g>0).sort((a,b)=>b.g-a.g)[0];
   return {nome:"12ª Copa dos Deuses",data:"02/12/2026",campeao:t?.nome||"",jogadores:[...(t?.goleiro?[t.goleiro]:[]),...(t?.jogadores||[])].join(", "),
-    stats:liveStats(),vice:team(v)?.nome||"",placar:`${f.gc} × ${f.gf}${f.gc===f.gf?" (shoot-out)":""}`,craque:ok[0]?`${ok[0].p} (${dec(ok[0].med,2)})`:"",artilheiro:art?`${art.p} (${art.g} gols)`:"",obs:""};
+    stats:liveStats().map(r=>({p:r[0],g:r[1],a:r[2]})),vice:team(v)?.nome||"",placar:`${f.gc} × ${f.gf}${f.gc===f.gf?" (shoot-out)":""}`,craque:ok[0]?`${ok[0].p} (${dec(ok[0].med,2)})`:"",artilheiro:art?`${art.p} (${art.g} gols)`:"",obs:""};
 }
 const COR={verde:"#3fae49",vermelho:"#e0352b",azul:"#6bb6f0",preto:"#111",laranja:"#f28a1e",amarelo:"#f5d33a",branco:"#fff",holanda:"#f28a1e",argentina:"#75aadb",brasil:"#f5d33a",alemanha:"#9aa3a8",italia:"#2f6fd0",inglaterra:"#ececec",croacia:"#d94b4b",espanha:"#c8102e",franca:"#2a4ea0"};
 const dot=t=>`<span class="dot" style="background:${COR[normName(t)]||"var(--muted)"}"></span>`;
@@ -908,7 +908,7 @@ view.addEventListener("submit",async ev=>{
     const list=galeria.slice();if(galEdit.i==null)list.push(data);else list[galEdit.i]=data;
     const btn=document.getElementById("gsave");btn.disabled=true;btn.textContent="Salvando…";
     try{await saveGaleria(list);galEdit=null;tab="campeoes";render()}
-    catch(x){btn.disabled=false;btn.textContent="Salvar";err.textContent=x.code==="invalid_argument"?"Só a ditadura consegue salvar.":"Não deu pra salvar agora.";err.hidden=false}
+    catch(x){btn.disabled=false;btn.textContent="Salvar";err.textContent=x.code==="permission-denied"?"Só a ditadura consegue salvar (entra com o e-mail da ditadura).":"Não deu pra salvar agora ("+(x.code||x.message)+").";console.error(x);err.hidden=false}
     return}syncForm();
   const e=editing,err=document.getElementById("ferr"),fail=m=>{err.textContent=m;err.hidden=false};
   if(e.gc===""||e.gf==="")return fail("Coloque o placar dos dois times.");
