@@ -275,7 +275,7 @@ const STARS=Object.fromEntries(PLAYERS);
 const POS={"Alberto":"ATA","Kaynã":"ATA","Daví Silva":"ATA","Papito":"MEI","Eduardo Falcão":"ATA","Saulo":"ATA","Manaus":"MEI","Pajé":"ZAG","Gui Mesquita":"MEI","Xavier":"MEI","Thales":"ZAG","VG":"ZAG","Marcelo Lopes":"ATA","Adeildo":"MEI","Rodrigo Paiva":"MEI","Álvaro":"MEI","Heldinho":"ZAG","Vitu":"ZAG","Paivaum":"ZAG","Lucas Eduardo":"MEI","Claudinho":"MEI","Igor Fofo":"MEI","Mesquita":"ZAG","VH":"ZAG","Léo Braga":"MEI"};
 const POSNAME={ZAG:"Zaga",MEI:"Meio",ATA:"Ataque","?":"Sem posição"};
 const GODS=["Zeus","Poseidon","Hades","Ares","Apolo"];
-const R={base:6,gol:1,ast:.7,vit:.5,emp:.5,fin:.5,def:.3,pen:1,cs:.5,erro:.7,verm:1.5,amar:.3,azul:.5,teto:10,aj:1,min:2};
+const R={vitAuto:.5,empAuto:.1,base:6,gol:1,ast:.7,vit:.5,emp:.5,fin:.5,def:.3,pen:1,cs:.5,erro:.7,verm:1.5,amar:.3,azul:.5,teto:10,aj:1,min:2};
 const PESO={liga:1,semi:2,terceiro:1.5,final:2.5};
 const EVENT=new Date("2026-12-02T21:00:00-03:00"),EVENT_END=new Date("2026-12-03T00:00:00-03:00");
 const KO=[{id:"semi1",tipo:"semi",nome:"Semifinal 1",seed:[1,4]},{id:"semi2",tipo:"semi",nome:"Semifinal 2",seed:[2,3]},{id:"terceiro",tipo:"terceiro",nome:"Disputa do 3º lugar",loserFrom:["semi1","semi2"]},{id:"final",tipo:"final",nome:"Final",from:["semi1","semi2"]}];
@@ -287,8 +287,20 @@ const PTS={v:3,e:1};
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const dec=(n,d=1)=>n.toFixed(d).replace(".",",");
 const starStr=n=>`<span class="stars" aria-label="${n} estrelas">${"★".repeat(n)}</span>`;
-function nota(l,isFinal){
-  let n=R.base+(l.g||0)*R.gol+(l.a||0)*R.ast+(l.gv||0)*R.vit+(l.ge||0)*R.emp+(isFinal?(l.g||0)*R.fin:0)
+// bônus automáticos pelo resultado do jogo (não precisa marcar nada)
+function autoBonus(l,j){
+  if(!j||j.gc===""||j.gf===""||!Number.isFinite(+j.gc)||!Number.isFinite(+j.gf))return 0;
+  const tid=teamOf(l.p);if(!tid||(tid!==j.casa&&tid!==j.fora))return 0;
+  const gc=+j.gc,gf=+j.gf,meus=tid===j.casa?gc:gf,deles=tid===j.casa?gf:gc;
+  const w=gc>gf?j.casa:gc<gf?j.fora:(j.tipo!=="liga"?j.pen:null);
+  let b=0;
+  if(w===tid)b+=R.vitAuto;else if(gc===gf&&j.tipo==="liga")b+=R.empAuto;
+  if(w===tid&&meus===1&&deles===0&&(l.g||0)>=1&&!l.gv)b+=R.vit;           // fez o único gol do 1×0
+  if(deles===0&&!l.cs&&((POS[l.p]||"").startsWith("ZAG")||team(tid)?.goleiro===l.p))b+=R.cs; // clean sheet de zagueiro/goleiro
+  return b;
+}
+function nota(l,isFinal,j){
+  let n=autoBonus(l,j)+R.base+(l.g||0)*R.gol+(l.a||0)*R.ast+(l.gv||0)*R.vit+(l.ge||0)*R.emp+(isFinal?(l.g||0)*R.fin:0)
    +(l.def||0)*R.def+(l.pen||0)*R.pen+(l.cs?R.cs:0)-(l.err||0)*R.erro-(l.verm?R.verm:0)-(l.amar?R.amar:0)-(l.azul?R.azul:0)+Math.max(-R.aj,Math.min(R.aj,l.aj||0));
   return Math.max(0,Math.min(R.teto,Math.round(n*10)/10));
 }
@@ -407,7 +419,7 @@ function standingsPlayers(scope="all"){
   for(const gm of allRatedGames().filter(g=>scope==="liga"?g.tipo==="liga":scope==="ko"?g.tipo!=="liga":true)){
     const fin=gm.tipo==="final",w=PESO[gm.tipo]||1;let best=null;
     for(const l of gm.linhas){m[l.p]??={p:l.p,j:0,g:0,a:0,sp:0,sw:0,mvp:0};
-      const n=nota(l,fin),s=m[l.p];s.j++;s.g+=l.g||0;s.a+=l.a||0;s.sp+=n*w;s.sw+=w;if(!best||n>best.n)best={p:l.p,n}}
+      const n=nota(l,fin,gm),s=m[l.p];s.j++;s.g+=l.g||0;s.a+=l.a||0;s.sp+=n*w;s.sw+=w;if(!best||n>best.n)best={p:l.p,n}}
     if(best)m[best.p].mvp++;
   }
   const all=Object.values(m).map(s=>({...s,med:s.sw?s.sp/s.sw:null}));
@@ -458,7 +470,7 @@ const koLabel={semi1:"1º × 4º",semi2:"2º × 3º",terceiro:"Perdedores das se
 function gameCard(j){
   const fin=j.tipo==="final",ko=j.tipo!=="liga",p=played(j),s=!p&&simMode&&sim[j.id]&&Number.isFinite(sim[j.id].gc)&&Number.isFinite(sim[j.id].gf)?sim[j.id]:null;
   const score=p?`<span class="sc">${j.gc} × ${j.gf}</span>`:s?`<span class="sc simv">${s.gc} × ${s.gf}</span>`:`<span class="sc pending">${ko&&!j.casa?esc(koLabel[j.id]):"a jogar"}</span>`;
-  const ls=(j.linhas||[]).map(l=>({...l,n:nota(l,fin)})).sort((a,b)=>b.n-a.n);
+  const ls=(j.linhas||[]).map(l=>({...l,n:nota(l,fin,j)})).sort((a,b)=>b.n-a.n);
   const det=l=>[l.g&&`${l.g}G`,l.a&&`${l.a}A`,l.gv&&`${l.gv} da vitória`,l.ge&&`${l.ge} empate/virada`,l.def&&`${l.def} defesa${l.def>1?"s":""}`,l.pen&&`${l.pen} pên. def.`,l.cs&&"clean sheet",l.err&&`${l.err} erro${l.err>1?"s":""}`,l.amar&&"amarelo",l.azul&&"azul",l.verm&&"vermelho",l.aj&&`ditadura ${l.aj>0?"+":""}${dec(l.aj)}`].filter(Boolean).join(" · ")||"—";
   const pens=ko&&p&&j.gc===j.gf&&j.pen?`<div class="prow2"><span class="note">Pênaltis: ${esc(team(j.pen)?.nome)} venceu</span></div>`:"";
   const canEditGame=canWrite&&j.casa&&j.fora;
@@ -539,6 +551,7 @@ function viewRegras(){
   return `<div class="rules">
     <div class="card"><h3>Formato</h3><div class="kv"><span>Times</span><span>5, sorteados por nível</span></div><div class="kv"><span>Nível de cada jogador</span><span>1 a 10, pela ditadura</span></div><div class="kv"><span>Fase de pontos</span><span>todos contra todos, 4 jogos cada</span></div><div class="kv"><span>Duração</span><span>8 minutos por jogo</span></div><div class="kv"><span>Vitória / empate</span><span>3 / 1 ponto</span></div><div class="kv"><span>Semifinais</span><span>1º × 4º, 2º × 3º</span></div><div class="kv"><span>5º colocado</span><span>agradece, xinga o próprio time e vaza</span></div><div class="kv"><span>Final</span><span>vencedores das semis</span></div><div class="kv"><span>Empate no mata-mata</span><span>shoot-out</span></div><div class="kv"><span>Quando</span><span>02/12, 21h às 00h</span></div><div class="kv"><span>Onde</span><span>Clube Português do Recife</span></div><div class="kv"><span>Desempate</span><span>vitórias, saldo, gols</span></div><div class="kv"><span>Regras de jogo</span><span>as mesmas da pelada de quarta</span></div></div>
     <div class="card"><h3>Nota por lance</h3><div class="kv"><span>Base</span><span>${dec(R.base)}</span></div>${kv("Gol",R.gol)}${kv("Assistência",R.ast)}${kv("Defesa difícil",R.def)}${kv("Pênalti defendido",R.pen)}${kv("Clean sheet",R.cs)}${kv("Gol contra, pênalti perdido ou erro que gera gol",R.erro,1)}${kv("Amarelo",R.amar,1)}${kv("Azul",R.azul,1)}${kv("Vermelho",R.verm,1)}</div>
+    <div class="card"><h3>Automático pelo resultado</h3>${kv("Vitória do time",R.vitAuto)}${kv("Empate (fase de pontos)",R.empAuto)}${kv("Fez o único gol de um 1×0",R.vit)}${kv("Zagueiro/goleiro sem sofrer gol",R.cs)}</div>
     <div class="card"><h3>Contexto</h3>${kv("Gol da vitória",R.vit)}${kv("Gol de empate ou virada no fim",R.emp)}${kv("Gol na final (cada)",R.fin)}<div class="kv"><span>Ajuste da ditadura</span><span>−1 a +1</span></div><div class="kv"><span>Peso da semi / final</span><span>${dec(PESO.semi,0)}x / ${dec(PESO.final)}x</span></div><div class="kv"><span>Teto por jogo</span><span>10</span></div></div>
     <div class="card"><h3>Escala</h3><div class="legend">${[5.5,6.2,6.7,7.4,8.3,9.2].map(n=>badge(n)).join("")}</div><p class="note">Abaixo de 6 foi mal, de 7 pra cima jogou bem, 9 ou mais foi de outro planeta.</p></div>
   </div>`;
@@ -780,7 +793,7 @@ function viewForm(){
     <div><p class="note" style="margin-bottom:6px">Quem jogou? Os dois times já vêm marcados; toque pra tirar.</p><div class="chips">${inGame.map(chip).join("")}</div>
       ${others.length?`<p class="note" style="margin:10px 0 6px">Completou time (outros jogadores)</p><div class="chips">${others.map(chip).join("")}</div>`:""}</div>
     ${e.linhas.map((l,i)=>`<div class="prow" style="--tc:${teamOf(l.p)?tcolor(teamOf(l.p)):"var(--line)"}">
-      <div class="prow-h"><span class="name">${esc(l.p)}</span>${badge(nota(l,fin))}</div>
+      <div class="prow-h"><span class="name">${esc(l.p)}</span>${badge(nota(l,fin,e))}</div>
       <div class="steps">${FIELDS.map(([k,lbl])=>step(i,k,lbl)).join("")}${tog(i,"cs","Clean sheet")}${tog(i,"amar","Amarelo")}${tog(i,"azul","Azul")}${tog(i,"verm","Vermelho")}</div>
       <div class="adj"><span>Ditadura</span><input type="range" id="aj-${i}" min="-1" max="1" step="0.1" value="${l.aj||0}" data-aj="${i}" aria-label="Ajuste da ditadura para ${esc(l.p)}"><b>${(l.aj>0?"+":"")+dec(l.aj||0)}</b></div></div>`).join("")}
     <p class="err" id="ferr" hidden></p>
@@ -886,7 +899,7 @@ view.addEventListener("input",ev=>{
   if(t.dataset.sim){const [id,k]=t.dataset.sim.split(":");sim[id]??={};const v=t.value===""?undefined:Math.max(0,parseInt(t.value,10));sim[id][k]=Number.isFinite(v)?v:undefined;
     clearTimeout(window.__st);window.__st=setTimeout(()=>{const f=document.activeElement?.id;render();if(f){const el=document.getElementById(f);if(el){el.focus();const v=el.value;el.value="";el.value=v}}},350);return}
   if(editing&&t.dataset.aj!=null){const l=editing.linhas[+t.dataset.aj];l.aj=Math.round(parseFloat(t.value)*10)/10;
-    t.nextElementSibling.textContent=(l.aj>0?"+":"")+dec(l.aj);t.closest(".prow").querySelector(".rt").outerHTML=badge(nota(l,editing.tipo==="final"))}
+    t.nextElementSibling.textContent=(l.aj>0?"+":"")+dec(l.aj);t.closest(".prow").querySelector(".rt").outerHTML=badge(nota(l,editing.tipo==="final",editing))}
 });
 view.addEventListener("change",async ev=>{
   const t=ev.target;
