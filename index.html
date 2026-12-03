@@ -476,6 +476,8 @@ function viewJogos(){
   const lg=leagueGames(),by={};lg.forEach(j=>(by[j.rodada]??=[]).push(j));
   const folga=r=>{const ins=new Set(by[r].flatMap(j=>[j.casa,j.fora]));const t=teams().find(t=>!ins.has(t.id));return t?`folga: ${esc(t.nome)}`:""};
   let h='<div class="section">';
+  const vermN=Object.values(jogos).reduce((a,j)=>a+(j.linhas||[]).filter(l=>l.verm).length,0);
+  if(canWrite&&vermN)h+=`<div class="warn" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span>${vermN} cartão(ões) lançados como vermelho. Corrigir pra amarelo (e azul pro Alberto e o Rodrigo Paiva em Inglaterra × Alemanha)?</span><button class="btn sm primary" data-act="fixcards">${arm==="fixcards"?"Toque de novo pra corrigir":"Corrigir cartões"}</button></div>`;
   h+=`<p class="note">Tudo numa noite: 13 jogos de 8 minutos entre 21h e 00h, com folga pra troca e shoot-out.</p>`;
   for(const r of Object.keys(by).sort((a,b)=>a-b)){
     h+=`<div class="round"><div class="round-h"><h3>Rodada ${r}</h3><small>${folga(r)}</small></div>${by[r].map(gameCard).join("")}</div>`;
@@ -846,6 +848,16 @@ view.addEventListener("click",async ev=>{
   if(d.act==="oficial"){
     if(!teams().length||arm==="oficial"){arm=null;b.disabled=true;await aplicarOficiais();return}
     armOnce("oficial");return}
+  if(d.act==="fixcards"){
+    if(arm!=="fixcards"){armOnce("fixcards");return}
+    arm=null;b.disabled=true;showStatus("Corrigindo cartões…");
+    const ing=teams().find(t=>t.nome==="Inglaterra")?.id,ale=teams().find(t=>t.nome==="Alemanha")?.id;
+    try{for(const j of Object.values(jogos)){if(!(j.linhas||[]).some(l=>l.verm))continue;
+      const azulJogo=j.tipo==="liga"&&[j.casa,j.fora].includes(ing)&&[j.casa,j.fora].includes(ale);
+      const linhas=j.linhas.map(l=>{if(!l.verm)return l;const {verm,...o}=l;if(azulJogo&&(l.p==="Alberto"||l.p==="Rodrigo Paiva"))o.azul=true;else o.amar=true;return o});
+      await db.doc("jogos/"+j.id).update({linhas})}
+      showStatus("")}catch(x){showStatus("Não deu pra corrigir ("+(x.code||x.message)+").")}
+    render();return}
   if(d.act==="sim"){simMode=!simMode;render();return}
   if(d.act==="simclear"){sim={};render();return}
   if(d.act==="edit"){openForm(d.id);return}
