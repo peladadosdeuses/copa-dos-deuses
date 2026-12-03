@@ -412,7 +412,7 @@ function chances(useSim){
 }
 
 /* ===== ranking de notas ===== */
-function allRatedGames(){return Object.values(jogos).filter(j=>played(j)&&(j.linhas||[]).length)}
+function allRatedGames(){const t=jogos.terceiro?null:koGame("terceiro");return [...Object.values(jogos),...(t&&played(t)?[t]:[])].filter(j=>played(j)&&(j.linhas||[]).length)}
 function standingsPlayers(scope="all"){
   const m={};PLAYERS.forEach(([p])=>m[p]={p,j:0,g:0,a:0,sp:0,sw:0,mvp:0});
   const min=scope==="ko"?1:R.min;
@@ -457,7 +457,16 @@ function viewTabela(){
 }
 const winner=j=>played(j)?(j.gc>j.gf?j.casa:j.gc<j.gf?j.fora:j.pen||null):null;
 const loser=j=>{const w=winner(j);return w?(w===j.casa?j.fora:j.casa):null};
+// resultado da disputa do 3º lugar da 12ª, informado pela ditadura (vale até alguém salvar esse jogo pelo site)
+const TERCEIRO_12={vence:"Croácia",gv:3,perde:"Alemanha",gp:0,lances:{"Marcelo Lopes":{g:2},"Lucas Eduardo":{g:1,a:1},"Mesquita":{azul:true},"Alberto":{err:1}}};
+function terceiroFixo(g){
+  const tv=teams().find(t=>t.nome===TERCEIRO_12.vence),tp=teams().find(t=>t.nome===TERCEIRO_12.perde);
+  if(!tv||!tp||![g.casa,g.fora].includes(tv.id)||![g.casa,g.fora].includes(tp.id))return g;
+  const casaV=g.casa===tv.id,linhas=[tv,tp].flatMap(t=>[...(t.goleiro?[t.goleiro]:[]),...t.jogadores]).map(p=>({p,...(TERCEIRO_12.lances[p]||{})}));
+  return {...g,jogado:true,gc:casaV?TERCEIRO_12.gv:TERCEIRO_12.gp,gf:casaV?TERCEIRO_12.gp:TERCEIRO_12.gv,linhas,fixo:true};
+}
 function koGame(id){
+  if(id==="terceiro"&&!jogos.terceiro){const k=KO.find(x=>x.id===id);const g={id,tipo:k.tipo};g.casa=loser(koGame(k.loserFrom[0]))||undefined;g.fora=loser(koGame(k.loserFrom[1]))||undefined;return g.casa&&g.fora?terceiroFixo(g):g}
   const k=KO.find(x=>x.id===id),stored=jogos[id];
   const g={id,tipo:k.tipo,...(stored||{})};
   if(g.casa&&g.fora)return g;
