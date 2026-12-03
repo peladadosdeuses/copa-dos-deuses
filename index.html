@@ -275,10 +275,10 @@ const STARS=Object.fromEntries(PLAYERS);
 const POS={"Alberto":"ATA","Kaynã":"ATA","Daví Silva":"ATA","Papito":"MEI","Eduardo Falcão":"ATA","Saulo":"ATA","Manaus":"MEI","Pajé":"ZAG","Gui Mesquita":"MEI","Xavier":"MEI","Thales":"ZAG","VG":"ZAG","Marcelo Lopes":"ATA","Adeildo":"MEI","Rodrigo Paiva":"MEI","Álvaro":"MEI","Heldinho":"ZAG","Vitu":"ZAG","Paivaum":"ZAG","Lucas Eduardo":"MEI","Claudinho":"MEI","Igor Fofo":"MEI","Mesquita":"ZAG","VH":"ZAG","Léo Braga":"MEI"};
 const POSNAME={ZAG:"Zaga",MEI:"Meio",ATA:"Ataque","?":"Sem posição"};
 const GODS=["Zeus","Poseidon","Hades","Ares","Apolo"];
-const R={base:6,gol:1,ast:.7,vit:.5,emp:.5,fin:.5,def:.3,pen:1,cs:.5,erro:.7,verm:1.5,teto:10,aj:1,min:2};
-const PESO={liga:1,semi:2,final:2.5};
+const R={base:6,gol:1,ast:.7,vit:.5,emp:.5,fin:.5,def:.3,pen:1,cs:.5,erro:.7,verm:1.5,amar:.3,azul:.5,teto:10,aj:1,min:2};
+const PESO={liga:1,semi:2,terceiro:1.5,final:2.5};
 const EVENT=new Date("2026-12-02T21:00:00-03:00"),EVENT_END=new Date("2026-12-03T00:00:00-03:00");
-const KO=[{id:"semi1",tipo:"semi",nome:"Semifinal 1",seed:[1,4]},{id:"semi2",tipo:"semi",nome:"Semifinal 2",seed:[2,3]},{id:"final",tipo:"final",nome:"Final",from:["semi1","semi2"]}];
+const KO=[{id:"semi1",tipo:"semi",nome:"Semifinal 1",seed:[1,4]},{id:"semi2",tipo:"semi",nome:"Semifinal 2",seed:[2,3]},{id:"terceiro",tipo:"terceiro",nome:"Disputa do 3º lugar",loserFrom:["semi1","semi2"]},{id:"final",tipo:"final",nome:"Final",from:["semi1","semi2"]}];
 const QUAL=4;
 const FIELDS=[["g","Gols"],["a","Assist."],["gv","Gol da vitória"],["ge","Gol de empate/virada no fim"],["def","Defesas difíceis"],["pen","Pênalti defendido"],["err","Erro (gol contra, pênalti perdido…)"]];
 const PTS={v:3,e:1};
@@ -289,7 +289,7 @@ const dec=(n,d=1)=>n.toFixed(d).replace(".",",");
 const starStr=n=>`<span class="stars" aria-label="${n} estrelas">${"★".repeat(n)}</span>`;
 function nota(l,isFinal){
   let n=R.base+(l.g||0)*R.gol+(l.a||0)*R.ast+(l.gv||0)*R.vit+(l.ge||0)*R.emp+(isFinal?(l.g||0)*R.fin:0)
-   +(l.def||0)*R.def+(l.pen||0)*R.pen+(l.cs?R.cs:0)-(l.err||0)*R.erro-(l.verm?R.verm:0)+Math.max(-R.aj,Math.min(R.aj,l.aj||0));
+   +(l.def||0)*R.def+(l.pen||0)*R.pen+(l.cs?R.cs:0)-(l.err||0)*R.erro-(l.verm?R.verm:0)-(l.amar?R.amar:0)-(l.azul?R.azul:0)+Math.max(-R.aj,Math.min(R.aj,l.aj||0));
   return Math.max(0,Math.min(R.teto,Math.round(n*10)/10));
 }
 const rtColor=n=>n>=9?"var(--r-blue)":n>=8?"var(--r-teal)":n>=7?"var(--r-green)":n>=6.5?"var(--r-yellow)":n>=6?"var(--r-orange)":"var(--r-red)";
@@ -444,20 +444,22 @@ function viewTabela(){
   return h+"</div>";
 }
 const winner=j=>played(j)?(j.gc>j.gf?j.casa:j.gc<j.gf?j.fora:j.pen||null):null;
+const loser=j=>{const w=winner(j);return w?(w===j.casa?j.fora:j.casa):null};
 function koGame(id){
   const k=KO.find(x=>x.id===id),stored=jogos[id];
   const g={id,tipo:k.tipo,...(stored||{})};
   if(g.casa&&g.fora)return g;
   if(k.seed){const lg=leagueGames();if(lg.length&&lg.every(played)){const t=table(false);g.casa=t[k.seed[0]-1]?.id;g.fora=t[k.seed[1]-1]?.id}}
+  else if(k.loserFrom){g.casa=loser(koGame(k.loserFrom[0]))||undefined;g.fora=loser(koGame(k.loserFrom[1]))||undefined}
   else{g.casa=winner(koGame(k.from[0]))||undefined;g.fora=winner(koGame(k.from[1]))||undefined}
   return g;
 }
-const koLabel={semi1:"1º × 4º",semi2:"2º × 3º",final:"Vencedores das semis"};
+const koLabel={semi1:"1º × 4º",semi2:"2º × 3º",terceiro:"Perdedores das semis",final:"Vencedores das semis"};
 function gameCard(j){
   const fin=j.tipo==="final",ko=j.tipo!=="liga",p=played(j),s=!p&&simMode&&sim[j.id]&&Number.isFinite(sim[j.id].gc)&&Number.isFinite(sim[j.id].gf)?sim[j.id]:null;
   const score=p?`<span class="sc">${j.gc} × ${j.gf}</span>`:s?`<span class="sc simv">${s.gc} × ${s.gf}</span>`:`<span class="sc pending">${ko&&!j.casa?esc(koLabel[j.id]):"a jogar"}</span>`;
   const ls=(j.linhas||[]).map(l=>({...l,n:nota(l,fin)})).sort((a,b)=>b.n-a.n);
-  const det=l=>[l.g&&`${l.g}G`,l.a&&`${l.a}A`,l.gv&&`${l.gv} da vitória`,l.ge&&`${l.ge} empate/virada`,l.def&&`${l.def} defesa${l.def>1?"s":""}`,l.pen&&`${l.pen} pên. def.`,l.cs&&"clean sheet",l.err&&`${l.err} erro${l.err>1?"s":""}`,l.verm&&"vermelho",l.aj&&`ditadura ${l.aj>0?"+":""}${dec(l.aj)}`].filter(Boolean).join(" · ")||"—";
+  const det=l=>[l.g&&`${l.g}G`,l.a&&`${l.a}A`,l.gv&&`${l.gv} da vitória`,l.ge&&`${l.ge} empate/virada`,l.def&&`${l.def} defesa${l.def>1?"s":""}`,l.pen&&`${l.pen} pên. def.`,l.cs&&"clean sheet",l.err&&`${l.err} erro${l.err>1?"s":""}`,l.amar&&"amarelo",l.azul&&"azul",l.verm&&"vermelho",l.aj&&`ditadura ${l.aj>0?"+":""}${dec(l.aj)}`].filter(Boolean).join(" · ")||"—";
   const pens=ko&&p&&j.gc===j.gf&&j.pen?`<div class="prow2"><span class="note">Pênaltis: ${esc(team(j.pen)?.nome)} venceu</span></div>`:"";
   const canEditGame=canWrite&&j.casa&&j.fora;
   return `<details class="game${fin?" final":ko?" semi":""}" data-gid="${j.id}">
@@ -479,6 +481,7 @@ function viewJogos(){
     h+=`<div class="round"><div class="round-h"><h3>Rodada ${r}</h3><small>${folga(r)}</small></div>${by[r].map(gameCard).join("")}</div>`;
   }
   h+=`<div class="round"><div class="round-h"><h3 style="color:var(--accent)">Semifinais</h3><small>notas valem ${dec(PESO.semi,0)}x</small></div>${gameCard(koGame("semi1"))}${gameCard(koGame("semi2"))}</div>`;
+  h+=`<div class="round"><div class="round-h"><h3 style="color:var(--accent)">Disputa do 3º lugar</h3><small>notas valem ${dec(PESO.terceiro)}x</small></div>${gameCard(koGame("terceiro"))}</div>`;
   h+=`<div class="round"><div class="round-h"><h3 style="color:var(--gold)">Final</h3><small>notas valem ${dec(PESO.final)}x</small></div>${gameCard(koGame("final"))}</div>`;
   return h+"</div>";
 }
@@ -533,7 +536,7 @@ function viewRegras(){
   const kv=(k,v,neg)=>`<div class="kv"><span>${k}</span><span class="${neg?"nv":"pv"}">${neg?"−":"+"}${dec(v)}</span></div>`;
   return `<div class="rules">
     <div class="card"><h3>Formato</h3><div class="kv"><span>Times</span><span>5, sorteados por nível</span></div><div class="kv"><span>Nível de cada jogador</span><span>1 a 10, pela ditadura</span></div><div class="kv"><span>Fase de pontos</span><span>todos contra todos, 4 jogos cada</span></div><div class="kv"><span>Duração</span><span>8 minutos por jogo</span></div><div class="kv"><span>Vitória / empate</span><span>3 / 1 ponto</span></div><div class="kv"><span>Semifinais</span><span>1º × 4º, 2º × 3º</span></div><div class="kv"><span>5º colocado</span><span>agradece, xinga o próprio time e vaza</span></div><div class="kv"><span>Final</span><span>vencedores das semis</span></div><div class="kv"><span>Empate no mata-mata</span><span>shoot-out</span></div><div class="kv"><span>Quando</span><span>02/12, 21h às 00h</span></div><div class="kv"><span>Onde</span><span>Clube Português do Recife</span></div><div class="kv"><span>Desempate</span><span>vitórias, saldo, gols</span></div><div class="kv"><span>Regras de jogo</span><span>as mesmas da pelada de quarta</span></div></div>
-    <div class="card"><h3>Nota por lance</h3><div class="kv"><span>Base</span><span>${dec(R.base)}</span></div>${kv("Gol",R.gol)}${kv("Assistência",R.ast)}${kv("Defesa difícil",R.def)}${kv("Pênalti defendido",R.pen)}${kv("Clean sheet",R.cs)}${kv("Gol contra, pênalti perdido ou erro que gera gol",R.erro,1)}${kv("Vermelho",R.verm,1)}</div>
+    <div class="card"><h3>Nota por lance</h3><div class="kv"><span>Base</span><span>${dec(R.base)}</span></div>${kv("Gol",R.gol)}${kv("Assistência",R.ast)}${kv("Defesa difícil",R.def)}${kv("Pênalti defendido",R.pen)}${kv("Clean sheet",R.cs)}${kv("Gol contra, pênalti perdido ou erro que gera gol",R.erro,1)}${kv("Amarelo",R.amar,1)}${kv("Azul",R.azul,1)}${kv("Vermelho",R.verm,1)}</div>
     <div class="card"><h3>Contexto</h3>${kv("Gol da vitória",R.vit)}${kv("Gol de empate ou virada no fim",R.emp)}${kv("Gol na final (cada)",R.fin)}<div class="kv"><span>Ajuste da ditadura</span><span>−1 a +1</span></div><div class="kv"><span>Peso da semi / final</span><span>${dec(PESO.semi,0)}x / ${dec(PESO.final)}x</span></div><div class="kv"><span>Teto por jogo</span><span>10</span></div></div>
     <div class="card"><h3>Escala</h3><div class="legend">${[5.5,6.2,6.7,7.4,8.3,9.2].map(n=>badge(n)).join("")}</div><p class="note">Abaixo de 6 foi mal, de 7 pra cima jogou bem, 9 ou mais foi de outro planeta.</p></div>
   </div>`;
@@ -776,7 +779,7 @@ function viewForm(){
       ${others.length?`<p class="note" style="margin:10px 0 6px">Completou time (outros jogadores)</p><div class="chips">${others.map(chip).join("")}</div>`:""}</div>
     ${e.linhas.map((l,i)=>`<div class="prow" style="--tc:${teamOf(l.p)?tcolor(teamOf(l.p)):"var(--line)"}">
       <div class="prow-h"><span class="name">${esc(l.p)}</span>${badge(nota(l,fin))}</div>
-      <div class="steps">${FIELDS.map(([k,lbl])=>step(i,k,lbl)).join("")}${tog(i,"cs","Clean sheet")}${tog(i,"verm","Vermelho")}</div>
+      <div class="steps">${FIELDS.map(([k,lbl])=>step(i,k,lbl)).join("")}${tog(i,"cs","Clean sheet")}${tog(i,"amar","Amarelo")}${tog(i,"azul","Azul")}${tog(i,"verm","Vermelho")}</div>
       <div class="adj"><span>Ditadura</span><input type="range" id="aj-${i}" min="-1" max="1" step="0.1" value="${l.aj||0}" data-aj="${i}" aria-label="Ajuste da ditadura para ${esc(l.p)}"><b>${(l.aj>0?"+":"")+dec(l.aj||0)}</b></div></div>`).join("")}
     <p class="err" id="ferr" hidden></p>
     <div class="bar"><button type="button" class="btn ghost" data-act="cancel">Cancelar</button><button type="submit" class="btn primary" id="save">Salvar</button></div>
@@ -914,7 +917,7 @@ view.addEventListener("submit",async ev=>{
   if(e.gc===""||e.gf==="")return fail("Coloque o placar dos dois times.");
   if(e.tipo!=="liga"&&e.gc===e.gf&&!e.pen)return fail("Mata-mata empatado: escolha quem venceu no shoot-out.");
   const btn=document.getElementById("save");btn.disabled=true;btn.textContent="Salvando…";
-  const linhas=e.linhas.map(l=>{const o={p:l.p};for(const k of ["g","a","gv","ge","def","pen","err"])if(l[k])o[k]=l[k];if(l.cs)o.cs=true;if(l.verm)o.verm=true;if(l.aj)o.aj=l.aj;return o});
+  const linhas=e.linhas.map(l=>{const o={p:l.p};for(const k of ["g","a","gv","ge","def","pen","err"])if(l[k])o[k]=l[k];if(l.cs)o.cs=true;if(l.verm)o.verm=true;if(l.amar)o.amar=true;if(l.azul)o.azul=true;if(l.aj)o.aj=l.aj;return o});
   const body={tipo:e.tipo,casa:e.casa,fora:e.fora,jogado:true,gc:+e.gc,gf:+e.gf,linhas,atualizado:new Date().toISOString()};
   if(e.tipo==="liga")body.rodada=e.rodada;
   if(e.tipo!=="liga")body.pen=e.gc===e.gf?e.pen:null;
